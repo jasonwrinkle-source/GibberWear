@@ -156,6 +156,10 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
    - D14 DONE 2026-11-29: the widget specification now exists in BOTH
      repos, byte-identical, under the same sync rule as the GibberLink
      specification.
+   - HASH4 field width RULED 2026-11-29 (Jason): keep the 16-bit fold
+     with skin-scoped resolution (measured: 20 colliding pairs across
+     skins, zero within any skin); widen the field (24/32-bit) only if
+     cross-skin sessions become real. No uniqueness registry.
    - Remaining in this item: close the GibberLink §5 checklist on the
      record and correct §2A.3's RATE-chirp sentence (full RATE is
      BLE-only in the code, by GGWave byte necessity).
