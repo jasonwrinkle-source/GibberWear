@@ -109,19 +109,19 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
 
 ## 2. Repo Hygiene
 
-5. ~~**README is stale**~~ — SETTLED 2026-11-29 (Jason approved): README
+6. ~~**README is stale**~~ — SETTLED 2026-11-29 (Jason approved): README
    rewritten to describe the implemented two-way protocol (provisioning,
    PROG prompts, draft/wrist-roll, RATE, widgets, transports) and now
    points at this queue for live state.
 
-6. ~~**Build artifacts committed**~~ — SETTLED 2026-11-29 (Jason approved):
+7. ~~**Build artifacts committed**~~ — SETTLED 2026-11-29 (Jason approved):
    root `.gitignore` added (Gradle/build outputs, local.properties, APK/AAB)
    and the 549 tracked files under `app/build/` untracked (`git rm
    --cached`; the local files stay on disk for Android Studio). Note: the
    blobs remain in git history — a history purge is a separate, destructive
    decision and has NOT been taken.
 
-7. **No automated tests for the protocol contract:**
+8. **No automated tests for the protocol contract:**
    - What this means concretely: `app/src` contains only `main/` — there is
      no `test/` or `androidTest/` source set, so nothing runs the code
      except the watch itself. The pieces at risk are the pure,
