@@ -22,7 +22,8 @@ history and Clawdia's memory.
   she records otherwise.
 - **Watch copy NEVER mentions sexcapades.io.** (Standing ruling, carried from
   the Sexcapades-Web queue's GibberWear track.)
-- Protocol truth is split across two repos: `GIBBERLINK_SPECIFICATION.md` and
+- Protocol truth is split across two repos: `GIBBERLINK_SPECIFICATION.md`,
+  `GIBBERWEAR_RATINGS_WIDGET_SPECIFICATION.md`, and
   `GIBBERWEAR-HANDSHAKE-BRIEF.md` exist as copies in BOTH this repo and
   Sexcapades-Web. They were verified byte-identical on 2026-11-29. Any edit to
   one copy must land in the other in the same pass.
@@ -46,11 +47,24 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
    - *Status:* OPEN — awaits Jason's priority call. (This is the piece that
      turns Scene Setter's plan into a timed prompt schedule across a room.)
 
-2. **Host-side sending — unverified:**
-   - The watch code assumes a live host ("Live Muse sends CFG:<key>:<timer>").
-   - Whether Sexcapades-Web's Scene Sentinel actually emits CFG / PROG / CHK /
-     HEAT today has NOT been verified from Clawdia's lane.
-   - *Status:* OPEN investigation, Clawdia's lane, in the Sexcapades-Web repo.
+2. ~~**Host-side sending — unverified**~~ — RESOLVED 2026-11-29 (Clawdia,
+   code inspection of Sexcapades-Web `app/js/scene-sentinel.js` +
+   `scene-sentinel/02-watch-link.js`):
+   - The host sends **CFG, CHK, and HEAT only — never PROG.** `gwSendCfg`
+     sends CFG over ultrasound + BLE and waits for `ACK:<key>:CFG`;
+     HEAT is sent only after a CFG ACK (~1.5 s later) and only when a heat
+     value was attached to that CFG send; CHK goes targeted or `CHK:ALL`.
+     No `PROG:` payload is constructed anywhere in `app/js`, and there are
+     no CH_/SYNC sends either. The host code states the design intent
+     (~line 1241): the app holds the clock and fires check-in pulses — the
+     watch is never asked to run a timer over GibberLink.
+   - The watch side handles all five inbound types (CFG/PROG/CHK/HEAT/LPM);
+     PROG handling is real but has no sender.
+   - *Consequence:* live rating prompts cannot work until host-side PROG
+     sending is built — it belongs alongside item 1 (watch choreography)
+     as a Sexcapades-Web build item, not inside this repo. This corrects
+     the premise stated earlier on 2026-11-29 (and in the feasibility
+     docs' GibberWear addenda) that the host pushes PROG prompts today.
 
 3. **Receptivity pass for Indaba use:**
    - `RATE` carries one value per pole. Live *advocacy* deltas are covered;
@@ -107,7 +121,9 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
    - *Status:* OPEN — awaits Jason's ruling on the revision package before
      more host-side functionality accumulates on persistent attribution.
 
-6. **Reconciliation defects (found 2026-11-29, spec-vs-code pass):**
+6. **Defect fixes — ORDERED 2026-11-29 (Jason, relaying YoBiche):**
+   - The five defects below are approved fix work (watch code; Jason's
+     lane or an approved pass). Found 2026-11-29, spec-vs-code pass:
    - Full analysis: Sexcapades-Web
      `docs/gibberwear-reconciliation-indaba-gaps-2026-11-29.md`.
    - B1: simplex puck renders from a bipolar interpretation of 0..100
@@ -123,25 +139,28 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
    - Also from the same pass: the widget spec's abort affordance
      (hardware double-click / two-finger long-press discards the draft)
      is not implemented — there is no discard path at all (doc ref D13).
-   - *Status:* OPEN — awaits Jason's word; watch-code edits are his lane
-     or approved items only.
+   - *Status:* ORDERED — fixes to be scheduled; B1 + B5 first.
 
-7. **Spec contradictions + documentation pass:**
-   - C1: Sexcapades-Web queue item 3 records "keyless message = broadcast
-     on receipt"; GibberLink v1.1 says keyless is ignored/deprecated, and
-     the code follows the spec. One ruling needed.
-   - C2: PROG timeout semantics contradict between the two specs
-     (auto-dismiss vs accepted-and-unused). Decide alongside item 1 —
-     a schedule player needs a dismissal rule.
-   - C3: widget spec §6.5 says "CRC16 / FNV-1a"; the code (and GibberLink)
-     use FNV-1a. Fix the widget spec's wording.
-   - D14: the widget specification lives only in Sexcapades-Web — copy it
-     into this repo under the both-repos sync rule. Also close the
-     GibberLink §5 checklist on the record and correct §2A.3's
-     RATE-chirp sentence (full RATE is BLE-only in the code, by GGWave
-     byte necessity).
-   - *Status:* OPEN — documentation pass across both repos, Clawdia's
-     lane once Jason rules C1/C2.
+7. **Spec contradictions — RULED 2026-11-29 (Jason, relaying YoBiche):**
+   - C1 RESOLVED: follow the GibberLink specification — keyless messages
+     are ignored; broadcasts use the explicit `ALL` address (the ALL key
+     exists for exactly this). The Sexcapades-Web queue item 3 ruling
+     "keyless message = broadcast on receipt" is superseded; a correction
+     note has been appended there.
+   - C2 RESOLVED: follow the GibberLink (this repo's) specification on
+     PROG timeout — accepted and stored, not yet used to dismiss. The
+     widget specification's auto-dismiss wording has been corrected to
+     match (2026-11-29); a dismissal rule is still owed with item 1.
+   - C3 DONE 2026-11-29: widget spec §6.5 corrected — HASH4 is the low
+     16 bits of FNV-1a, not "CRC16 / FNV-1a" (both copies).
+   - D14 DONE 2026-11-29: the widget specification now exists in BOTH
+     repos, byte-identical, under the same sync rule as the GibberLink
+     specification.
+   - Remaining in this item: close the GibberLink §5 checklist on the
+     record and correct §2A.3's RATE-chirp sentence (full RATE is
+     BLE-only in the code, by GGWave byte necessity).
+   - *Status:* mostly settled; the two remaining text fixes are
+     Clawdia's lane, no further ruling needed.
 
 ## 2. Repo Hygiene
 
