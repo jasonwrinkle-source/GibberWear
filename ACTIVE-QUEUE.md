@@ -140,6 +140,40 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
      (hardware double-click / two-finger long-press discards the draft)
      is not implemented — there is no discard path at all (doc ref D13).
    - *Status:* ORDERED — fixes to be scheduled; B1 + B5 first.
+   - REFINED 2026-11-29 (architecture pass; full treatment in
+     Sexcapades-Web `docs/indaba-unified-session-architecture-2026-11-29.md`
+     §3/§9). Headline: NONE of B1–B5 needs a GibberLink change.
+     - B1 (Medium): render-only. Puck weights are (v+100)/Σ(v+100) on
+       0..100 composition values (PolygonWidgets.kt); puck confined to
+       the central quarter of the triangle; RATE bytes correct. Fix:
+       drop the +100 shift for W3. Acceptance: (100,0,0) renders at the
+       vertex; transmitted values unchanged.
+     - B2 (Medium-high integrity, low frequency): local state bug, not
+       transport — full RATE is BLE-only, HEAT rides both transports
+       into one handler. applySyncedHeat forces W3_RINGS + overwrites
+       pole index 1 (HEAT_POLE=1) + steals focus, but only bites when a
+       CFG/HEAT cycle lands mid-draft. Fix: park heat while a draft is
+       open, apply on next idle heat-widget show. Acceptance: mid-draft
+       CFG+HEAT leaves draft/focus/widget byte-identical.
+     - B3 (Low-medium): transmitTelemetry sends BLE + live GGWave chirp
+       + baked WAV for gestures. Fix: remove the WAV path; retire
+       ChirpPlayer/WAVs. Acceptance: one gesture = one chirp = one
+       host journal entry.
+     - B4 CORRECTED: the watch does not emit empty-key telemetry —
+       DEFAULT_PROFILE_KEY is "adam" (MainActivity.kt:63), so a
+       never-provisioned watch impersonates the adam profile. Fix:
+       default key → empty (gestures fall into the host's existing
+       broadcast bucket per the 2026-11-08 rule), RATE requires a
+       provisioned key, unprovisioned indicator on the face; host-side
+       roster quarantine rides with the session runner.
+     - B5 REFINED: two debug paths, neither build-gated. Hub swipe
+       (cycleWidgetType) resets the topic to the placeholder —
+       literally "debug-widget-cycle" — so its RATE is visibly garbage.
+       Centre double-tap (toggleTriadLayout) is the dangerous one: it
+       keeps topic + values while switching RINGS↔SIMPLEX, silently
+       reinterpreting the draft's geometry. Fix: remove or debug-gate
+       both; widget selection is the host's, via PROG. Add a
+       placeholder-topic wrist-roll guard.
 
 7. **Spec contradictions — RULED 2026-11-29 (Jason, relaying YoBiche):**
    - C1 RESOLVED: follow the GibberLink specification — keyless messages
