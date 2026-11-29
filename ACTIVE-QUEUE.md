@@ -1,0 +1,102 @@
+# Active Work Queue — GibberWear
+
+> **Working Scratchpad.** This file tracks in-flight jobs, queued items, and
+> open investigations for the GibberWear watch app. It is designed to be
+> updated, struck through, and pruned frequently as tasks clear.
+>
+> This queue is also the coordination surface between Jason (primary editor,
+> Android Studio) and Clawdia's lane: she records findings, investigations,
+> and completed work here, and picks up items Jason marks approved.
+
+**Maintenance rule.** When you finish or settle an item listed here, strike it
+(`~~...~~`) or mark it settled as part of that same work. Prune settled batches
+periodically so this list reflects only live items; the record lives in git
+history and Clawdia's memory.
+
+**Standing rules for this repo.**
+- Jason is the primary editor and works in Android Studio. Clawdia edits code
+  only on items marked approved in this queue; investigations, documentation,
+  and queue upkeep are always in her lane.
+- Builds and installs run on Jason's Chromebook / Pixel Watch. Clawdia's VM
+  has no Java or Android SDK, so her verification is code inspection unless
+  she records otherwise.
+- **Watch copy NEVER mentions sexcapades.io.** (Standing ruling, carried from
+  the Sexcapades-Web queue's GibberWear track.)
+- Protocol truth is split across two repos: `GIBBERLINK_SPECIFICATION.md` and
+  `GIBBERWEAR-HANDSHAKE-BRIEF.md` exist as copies in BOTH this repo and
+  Sexcapades-Web. They were verified byte-identical on 2026-11-29. Any edit to
+  one copy must land in the other in the same pass.
+- Protocol rulings already standing (from the Sexcapades-Web queue, item 3):
+  profile KEY is the identifier; `CHK:<profile-key>:<P|T>`; `ALL` = broadcast;
+  BLE UUID `0000FFF0-0000-1000-8000-00805F9B34FB`.
+
+---
+
+## 1. Active Priority Queue
+
+Each item waits for Jason's kickoff; nothing here dispatches itself.
+
+1. **Choreography packets not implemented (watch side):**
+   - `GIBBERWEAR_RATINGS_WIDGET_SPECIFICATION.md` §6.2–6.3 specifies
+     pre-scheduled prompt choreography (`CH_CLR` / `CH_ADD` / `CH_ARM`) and
+     periodic `SYNC` time pulses.
+   - Verified 2026-11-29 by Clawdia's code inspection: `MainActivity`'s
+     message handler implements CFG / PROG / CHK / HEAT / LPM — there is no
+     `CH_` or `SYNC` branch.
+   - *Status:* OPEN — awaits Jason's priority call. (This is the piece that
+     turns Scene Setter's plan into a timed prompt schedule across a room.)
+
+2. **Host-side sending — unverified:**
+   - The watch code assumes a live host ("Live Muse sends CFG:<key>:<timer>").
+   - Whether Sexcapades-Web's Scene Sentinel actually emits CFG / PROG / CHK /
+     HEAT today has NOT been verified from Clawdia's lane.
+   - *Status:* OPEN investigation, Clawdia's lane, in the Sexcapades-Web repo.
+
+3. **Receptivity pass for Indaba use:**
+   - `RATE` carries one value per pole. Live *advocacy* deltas are covered;
+     live *receptivity* is not in the format as specified.
+   - Options: a second prompted pass over the same topic ("now rate how open
+     you are to each pole") or a widget/format extension.
+   - Background: feasibility addenda in Sexcapades-Web
+     `docs/adaptive-indaba-feasibility-2026-11-29.md`.
+   - *Status:* OPEN — design question for Jason.
+
+4. **Phones-as-receivers track (record lives in Sexcapades-Web queue item 3):**
+   - Pointer only, to avoid a second record: Jason's 2026-11-28 musings on
+     phones as GibberWear receivers, local-first ratings, WiFi same-network
+     live updates, and the "movers strip" live view live there.
+   - RULED there: QR code is the join path and respects the roster cap
+     (first 5 free, 6th gets the $5/30-day window prompt). CONFIRMED there:
+     the enjoyment meter is the live aggregate of the group's Enjoyment (E).
+   - *Status:* tracked in Sexcapades-Web; this repo's queue picks it up if
+     watch-side work falls out of it.
+
+## 2. Repo Hygiene
+
+5. **README is stale:**
+   - `README.md` describes the send-only v1/v2 app ("No listening /
+     receiving. This version only sends."). The code has implemented the
+     full two-way protocol for several commits since.
+   - *Status:* OPEN — rewrite to match the code when convenient.
+
+6. **Build artifacts committed:**
+   - `app/build/` (intermediates + a debug APK) is tracked; the repo is
+     ~88 MB mostly on build output.
+   - *Status:* OPEN — add `.gitignore` coverage and untrack when Jason
+     approves; do not do it unilaterally (Android Studio may rely on local
+     state Clawdia cannot see).
+
+7. **No test sources:**
+   - `app/src` contains only `main/`. Protocol parsing (CFG/PROG/RATE
+     encode/decode, compact nibble form) is the contract with the host and
+     is currently pinned by nothing.
+   - *Status:* OPEN — characterization tests would pin it, in the style of
+     the Sexcapades-Web fleet's characterization squads.
+
+## 3. Verified State (Clawdia's inspection, 2026-11-29)
+
+- HEAD `09fa714`. Watch implementation is substantially built: provisioning
+  with persistence + ACK, PROG prompts, all ten widget types (W1–W8 family)
+  with draft state, wrist-roll RATE over BLE + compact ultrasound form,
+  GGWave engine, BLE GATT server, LPM, gesture channels (TAP/DBL/HLD).
+- Spec copies in both repos byte-identical (md5-checked 2026-11-29).
