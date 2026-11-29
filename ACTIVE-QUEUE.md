@@ -71,6 +71,42 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
    - *Status:* tracked in Sexcapades-Web; this repo's queue picks it up if
      watch-side work falls out of it.
 
+5. **Design constraint (ChatGPT, relayed by Jason 2026-11-29) + protocol
+   revision question:**
+   - *Constraint:* the Indaba should be able to learn about the conversation
+     **without making participants feel observed** — collective metacognition
+     without the sense of being measured. This is a design constraint on the
+     architecture, not merely a privacy policy.
+   - *Clawdia's assessment (2026-11-29, from code inspection):* the
+     interaction layer already serves the constraint — draft state +
+     deliberate wrist-roll commit means nothing is transmitted until the
+     wearer chooses the moment. The identity/telemetry layer does not:
+     attribution is mandatory and persistent (provisioned UID on every
+     payload, stored across restarts), `RATE` carries wall-clock
+     millisecond timestamps, compact RATE values are broadcast over open
+     ultrasound decodable by any receiver in the room, prompting (PROG/CHK)
+     is unbounded host discretion, and the only listening off-switch (LPM)
+     is host-controlled — the wearer holds no protocol-level silence.
+   - *Recommendation:* revise deliberately NOW, while the protocol is young
+     and no deployed data depends on it. The core (draft/commit, addressed
+     commands, widgets, dual transport) is flexible enough and stays. The
+     revision is narrow: (a) session-scoped ephemeral keys instead of the
+     persistent profile key for session telemetry (CFG can already re-key);
+     (b) round-relative timestamps (step/round id + offset) instead of
+     wall-clock ms in RATE; (c) a wearer-controlled silent mode the host
+     cannot override; (d) an aggregate-round contract — a prompted round
+     whose host-side rule is fold-into-aggregate-and-discard, stated as a
+     protocol commitment (honestly not a cryptographic guarantee: over an
+     acoustic broadcast, a determined host can still attribute; the
+     constraint is enforced by design + norms, not math); (e) rated values
+     never chirp — ultrasound reserved for prompts/sync, values BLE-only
+     (full RATE already behaves this way for size reasons); (f) prefer the
+     pre-agreed choreography schedule over ad-hoc PROG pings — a published
+     schedule feels like a gathering asking occasionally; free-form polling
+     feels like monitoring.
+   - *Status:* OPEN — awaits Jason's ruling on the revision package before
+     more host-side functionality accumulates on persistent attribution.
+
 ## 2. Repo Hygiene
 
 5. **README is stale:**
