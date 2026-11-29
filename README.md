@@ -1,165 +1,146 @@
 # GibberWear
 
-A Wear OS utility that sends short ultrasonic messages (GGWave / Gibberlink)
-from the watch. Tap the watch face and it plays an ultrasonic chirp that a
-listening device (for example, a web page using GGWave) can decode.
+A Wear OS companion terminal for the GibberLink protocol. The watch receives
+rating prompts from the host web app, lets the wearer compose a rating
+privately on the watch face, and transmits it only when the wearer commits it
+with a deliberate wrist roll. It also sends simple gesture signals
+(green / yellow / red) at any time.
 
-This is the generic transport. It contains no Sexcapades content and no
-profile logic. It just sends a chirp and flashes a color.
+The watch is a generic GibberLink terminal: it holds no profile logic beyond
+its provisioned key and one synced heat value. All session logic lives on the
+host.
 
-## Gestures (v1, kept in v2)
+**Protocol truth:** `GIBBERLINK_SPECIFICATION.md` (message formats,
+provisioning, transport) and `GIBBERWEAR_RATINGS_WIDGET_SPECIFICATION.md`
+(widget geometry and choreography). Live work is tracked in
+`ACTIVE-QUEUE.md`.
 
-| Gesture | Color flash | Chirp (GGWave ultrasound) |
-|---------|-------------|---------------------------|
-| Tap | Green | `TAP` |
-| Double-tap | Blue | `DBL` |
-| Hold (long press) | Red | `HLD` |
+## Transports
 
-Each chirp is a pre-generated GGWave ultrasonic WAV (protocol `p=4`,
-ultrasound fast, ~1.07 s, 48 kHz mono) stored in `app/src/main/res/raw/`.
-The three files are `chirp_tap.wav`, `chirp_doubletap.wav`, `chirp_hold.wav`.
+Two channels carry identical payload formats:
 
-## v2 — ratings, crown, haptics, wrist gestures
+- **GibberLink ultrasound (primary):** GGWave protocol `p=4` (ultrasound
+  fast), 48 kHz mono, encode volume 70. The microphone pauses while a chirp
+  plays, then listening resumes.
+- **Bluetooth Low Energy (fallback & mirror):** GATT service
+  `0000FFF0-0000-1000-8000-00805F9B34FB`, write characteristic `...FFF1`
+  (host → watch), notify characteristic `...FFF2` (watch → host).
 
-### Circular slider
-The rating is an arc around the watch face (~3x the travel of a linear
-slider) with the number big in the centre. Tap the ring to jump (coarse
-set); rotate the crown to fine-tune (+/-1 per detent). A tap anywhere else
-(centre / edge) still sends the v1 `TAP` chirp. Each tap sends exactly one
-chirp.
+Full `RATE` payloads are long and go over BLE; ultrasound carries the
+compact high-density form (`R:<KEY>:<HASH4>:<HEX>`, one nibble per pole).
 
-### Crown press cycles metrics
-Rotate the crown adjusts the current metric; pressing the crown cycles
-which metric is being adjusted, in this order: enjoyment -> heat/arousal
--> endurance. The current metric name is shown above the number.
-- Enjoyment (green) — how much you are enjoying it.
-- Heat (orange) — arousal. Enjoyment and heat can diverge.
-- Endurance (purple) — willingness to endure an activity for someone
-  else. Most relevant for edge play and bondage.
+## Provisioning
 
-### Metric-value chirps
-When a metric value is set (ring tap or crown), the watch also sends an
-encoded chirp carrying the metric letter and the value:
+The host provisions the watch over either channel:
 
-    <metric letter><value 0-100>
+- `CFG:<key>:<timer-sec>` (or `CFG:<key>:<name>:<timer-sec>`) sets the
+  watch's identity key and check-in timer. The watch persists both and
+  answers `ACK:<key>:CFG`. A keyless CFG is ignored; `CFG:ALL:...` sets the
+  timer on every watch while each keeps its own key.
+- `HEAT:<key>:<value>` (sent ~1.5 s after the ACK) syncs the profile's
+  current heat onto the heat ring; it is not a rating and transmits nothing.
+- `LPM:<key|ALL>:<0|1>` toggles Low Power Mode: with LPM on and BLE
+  connected, ultrasound listening stops to save battery; if BLE drops,
+  listening restarts.
 
-Letters: `E` = enjoyment, `H` = heat, `N` = endurance. Examples: `E70`,
-`H60`, `N40`. Values are quantised to the nearest 10 before sending
-(0, 10, 20, ... 100); each quantised value has a pre-generated WAV in
-`res/raw` (`chirp_e0.wav` ... `chirp_e100.wav`, and the same for `h` and
-`n` — 33 files). The displayed slider value stays fine-grained (0-100);
-only the chirp is quantised. See `MetricChirp.kt` for the format. The
-listening side decodes these in a follow-up; for now the watch just sends
-them. The v1 `TAP` / `DBL` / `HLD` path is untouched.
+## Rating flow
 
-### Haptic reminder
-The watch vibrates at check-in intervals (default 5 minutes, constant
-`REMINDER_INTERVAL_MS` in `MainActivity.kt`) while the app is open.
-System-initiated: the sub is prompted to respond, instead of having to
-remember. Two short pulses (vibrate 100 ms, pause 100 ms, vibrate
-100 ms), distinct from a notification buzz. The vibration itself sends no
-chirp.
+1. The host sends `PROG:<target>:<topic-id>:<widget>:<timeout>`; the watch
+   wakes with a haptic pulse and shows that topic's widget, draft cleared.
+2. The wearer composes in the **draft state** — taps, drags, and crown turns
+   edit locally and transmit nothing.
+3. A **wrist roll** commits: an elbow raise (gyro X held past threshold) or
+   a forearm twist (gyro Y snap), detected by `WristGestureDetector` with
+   rejection tuning against walking and ordinary gesturing.
+4. On commit the watch sends
+   `RATE:<key>:<topic-id>:<values>:<timestamp-ms>` over BLE and the compact
+   form over ultrasound, flashes "✓ RATED", and speaks a short confirmation.
 
-### Bound-sub wrist gestures
-When the sub cannot tap (bound wrists), motion sensors stand in for
-fingers. Coarse only — no precise numbers, no metric cycling via
-gestures. See `WristGestureDetector.kt` for the tuning constants.
+Discarding a draft is silent: swipe to another widget or let the prompt pass
+and nothing was ever sent.
 
-| Gesture | Meaning | Chirp |
-|---------|---------|-------|
-| Wrist flip (gyroscope) | Green — all good | `TAP` |
-| Shake (accelerometer) | Yellow — caution / mixed | `DBL` |
-| Vigorous sustained shake | Red — stop | `HLD` |
+### Widgets
 
-A fully immobilised wrist cannot shake or flip at all, and needs a
-different channel (foot, voice, or the Dom's prompt) — out of scope.
+All geometries from the ratings widget specification are implemented
+(`app/gibberwear/ui/`):
 
-## Open it in Android Studio
+| Code | Widget | Poles | Range |
+| :--- | :--- | :--- | :--- |
+| `W1` / `R1` | Monopole ring | 1 | −100…+100 |
+| `W1x2` / `R2` | Two concentric rings | 2 | −100…+100 |
+| `W1x3` / `R3` | Three concentric rings (enjoyment, heat, endurance) | 3 | −100…+100 |
+| `W2` | Split switchbox | 2 | −100…+100 |
+| `W3` | Barycentric triad (simplex, renormalized to sum 100) | 3 | 0…100 |
+| `W4`–`W8` | Tetrad / pentad / hexad / heptad / octad radars | 4–8 | 0…100 |
 
-1. Download and unzip this project on the Chromebook (Spin 514).
-2. In Android Studio: **File → Open**, pick the `GibberWear` folder.
-3. Let it sync Gradle. It will download the Gradle distribution and the
-   Android SDK pieces it needs. This takes a while on first open.
-4. If it asks about the Gradle wrapper or a Gradle/AGP upgrade, accept the
-   recommended version and let it sync again.
+The crown fine-tunes the focused pole; touch selects and drags; swiping
+cycles widgets on the watch itself (those ratings carry the placeholder
+topic `debug-widget-cycle`).
 
-## Run it on the Pixel Watch
+## Gesture signals and check-ins
 
-The emulator does not run on ChromeOS, so deploy to the physical watch.
+Attributed one-letter-cost signals, sent immediately (no draft):
 
-1. On the Pixel Watch: **Settings → Developer options → ADB debugging**
-   and **Debug over Wi-Fi** (turn both on). Note the watch's IP address
-   and port (the port is random, not always 5555).
-2. In the Chromebook Linux terminal, pair and connect (ADB ships with
-   Android Studio; if `adb` is not on the PATH, use the full path under
-   the Android SDK `platform-tools` folder, e.g.
-   `~/Android/Sdk/platform-tools/adb`):
-   `adb pair <watch-IP>:<pairing-port>` (enter the pairing code),
-   then `adb connect <watch-IP>:<connect-port>`.
-3. In Android Studio, pick the watch in the device dropdown and press Run.
-   The app installs on the watch and launches.
+| Gesture | Payload | Meaning |
+| :--- | :--- | :--- |
+| Tap / wrist flick | `<key>:TAP` | Green — all good |
+| Double tap / shake | `<key>:DBL` | Yellow — caution / mixed |
+| Long press / vigorous sustained shake | `<key>:HLD` | Red — stop |
 
-Tap the watch face to send a chirp. The screen flashes the gesture's color.
+Bound-wrist equivalents are built in: flick = tap, shake = double tap,
+sustained shake = hold, elbow raise or forearm twist = wrist roll.
 
-## If Gradle sync fails
+The host can also prompt a check-in: `CHK:<key|ALL>:<P>` (single haptic
+pulse, ✓ ♥) or `:<T>` (double pulse, ✓ ⏱). If the provisioned timer is
+non-zero, the watch additionally prompts on its own interval.
 
-The Gradle / plugin versions in this project were written for a current
-Android Studio. If sync fails on version mismatches, use this fallback:
+Pre-generated metric chirps (`E`/`H`/`N` + value quantised to 10s, in
+`res/raw/`) remain as local audio fallbacks for the gesture signals.
 
-1. In Android Studio, create a **new Wear OS project** (Empty Activity,
-   Kotlin, min SDK 30). Let the wizard generate the project.
-2. Copy these files from this project into the new one, replacing the
-   wizard's versions:
-   - `app/src/main/java/app/gibberwear/MainActivity.kt`
-   - `app/src/main/java/app/gibberwear/ChirpPlayer.kt`
-   - `app/src/main/java/app/gibberwear/MetricChirp.kt`
-   - `app/src/main/java/app/gibberwear/HapticReminder.kt`
-   - `app/src/main/java/app/gibberwear/WristGestureDetector.kt`
-   - `app/src/main/res/raw/chirp_*.wav` (all 36 files)
-   - `app/src/main/res/values/strings.xml`
-   - `app/src/main/AndroidManifest.xml` (keep the new project's
-     `applicationId` if the wizard used a different package; the source
-     files use package `app.gibberwear`)
-3. Sync Gradle and run.
+## Not yet implemented
 
-## What is not in this version
-
-- No device/user ID in the chirp yet. The chirp only encodes the gesture
-  (`TAP` / `DBL` / `HLD`) or a metric value (`E70` / `H60` / `N40`).
-  Attributing a tap to a person (an ID) is the next step, either by
-  giving the utility its own ID or by having the listening web page
-  program the utility over Gibberlink.
-- No listening / receiving. This version only sends. Receiving a
-  programming message from a web page (over Gibberlink) is a later step.
-- No launcher icon. The app uses the system default icon. Add a proper
-  icon under `res/mipmap-*` later if wanted.
+- **Choreography:** `CH_CLR` / `CH_ADD` / `CH_ARM` timed prompt schedules
+  and `SYNC` time pulses are specified in the widget specification but are
+  not in the watch's message handler yet (ACTIVE-QUEUE item 1).
+- **Automated tests:** none yet (ACTIVE-QUEUE item 7).
 
 ## Files
 
-- `app/src/main/java/app/gibberwear/MainActivity.kt` — watch UI, circular
-  slider, crown handling, haptic reminder loop, wrist gestures, color flash.
-- `app/src/main/java/app/gibberwear/ChirpPlayer.kt` — plays a raw WAV chirp.
-- `app/src/main/java/app/gibberwear/MetricChirp.kt` — metric-value chirp
-  format (`E`/`H`/`N` + value, quantised to 10s) and WAV lookup.
-- `app/src/main/java/app/gibberwear/HapticReminder.kt` — check-in prompt
-  vibration (two short pulses).
-- `app/src/main/java/app/gibberwear/WristGestureDetector.kt` — shake /
-  flip / sustained-shake detection via accelerometer + gyroscope.
-- `app/src/main/res/raw/chirp_*.wav` — pre-generated GGWave ultrasound chirps
-  (3 gesture chirps + 33 metric-value chirps).
-- `app/src/main/AndroidManifest.xml` — standalone Wear OS app, no phone
-  companion required. Declares the VIBRATE permission (haptic reminder).
-- `app/build.gradle.kts`, `build.gradle.kts`, `settings.gradle.kts`,
-  `gradle.properties`, `gradle/wrapper/` — Gradle project config.
-  (Gradle 8.13, AGP 8.13.0, Kotlin 2.1.20, Compose plugin 2.1.20.)
+- `app/src/main/java/app/gibberwear/MainActivity.kt` — UI, message handler
+  (CFG / PROG / CHK / HEAT / LPM), draft state, wrist-roll commit.
+- `app/src/main/java/app/gibberwear/GibberLinkEngine.kt` — GGWave ultrasound
+  send/listen.
+- `app/src/main/java/app/gibberwear/BleServer.kt` — BLE GATT server and
+  advertiser.
+- `app/src/main/java/app/gibberwear/MetricChirp.kt` — compact `R:` encoder
+  (FNV-1a topic hash, nibble mapping), value quantisation, chirp lookup.
+- `app/src/main/java/app/gibberwear/WristGestureDetector.kt` — IMU gesture
+  and wrist-roll detection.
+- `app/src/main/java/app/gibberwear/GestureSpeaker.kt` — spoken
+  confirmations.
+- `app/src/main/java/app/gibberwear/HapticReminder.kt` — check-in haptics.
+- `app/src/main/java/app/gibberwear/ChirpPlayer.kt` — pre-generated chirp
+  playback.
+- `app/src/main/java/app/gibberwear/ui/` — widget geometry and rendering
+  (`WidgetType`, `WidgetGeometry`, `RadialWidgets`, `PolygonWidgets`,
+  `RadarWidgets`).
+- `app/src/main/res/raw/chirp_*.wav` — pre-generated GGWave chirps
+  (3 gesture + 33 metric-value).
 
-## Build notes
+## Build and run
 
-- Package `app.gibberwear`. compileSdk 35, minSdk 30, targetSdk 35.
-- Regular Compose only (no `androidx.wear.compose` dependency).
-- The Kotlin files were verified by inspection (no Android SDK in the
-  build VM). Build in Android Studio on the Chromebook.
-- The IDE's Gradle sync needs Java 21, not its bundled Java 25 (the
-  Kotlin plugin cannot parse Java 25). Point Gradle at Java 21, e.g. via
-  `org.gradle.java.home` in `gradle.properties`, or set the Gradle JDK in
-  Android Studio (Settings → Build Tools → Gradle → Gradle JDK).
+Package `app.gibberwear`. compileSdk 35, minSdk 30, targetSdk 35. Gradle
+8.13, AGP 8.13.0, Kotlin 2.1.20. Regular Compose only (no
+`androidx.wear.compose` dependency).
+
+1. Open the project in Android Studio and let Gradle sync. Point Gradle at
+   **Java 21** (the Kotlin plugin cannot parse the IDE's bundled Java 25):
+   set the Gradle JDK in Settings → Build Tools → Gradle, or
+   `org.gradle.java.home` in `gradle.properties`.
+2. The emulator does not run on ChromeOS — deploy to the physical watch.
+   On the watch: Settings → Developer options → ADB debugging and Debug
+   over Wi-Fi on. Then `adb pair <watch-IP>:<pairing-port>`,
+   `adb connect <watch-IP>:<connect-port>`, pick the watch in the device
+   dropdown, and Run.
+
+Build outputs (`app/build/`, `.gradle/`) are git-ignored and not tracked.

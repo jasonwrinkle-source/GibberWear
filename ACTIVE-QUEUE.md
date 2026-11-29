@@ -109,25 +109,36 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
 
 ## 2. Repo Hygiene
 
-5. **README is stale:**
-   - `README.md` describes the send-only v1/v2 app ("No listening /
-     receiving. This version only sends."). The code has implemented the
-     full two-way protocol for several commits since.
-   - *Status:* OPEN — rewrite to match the code when convenient.
+5. ~~**README is stale**~~ — SETTLED 2026-11-29 (Jason approved): README
+   rewritten to describe the implemented two-way protocol (provisioning,
+   PROG prompts, draft/wrist-roll, RATE, widgets, transports) and now
+   points at this queue for live state.
 
-6. **Build artifacts committed:**
-   - `app/build/` (intermediates + a debug APK) is tracked; the repo is
-     ~88 MB mostly on build output.
-   - *Status:* OPEN — add `.gitignore` coverage and untrack when Jason
-     approves; do not do it unilaterally (Android Studio may rely on local
-     state Clawdia cannot see).
+6. ~~**Build artifacts committed**~~ — SETTLED 2026-11-29 (Jason approved):
+   root `.gitignore` added (Gradle/build outputs, local.properties, APK/AAB)
+   and the 549 tracked files under `app/build/` untracked (`git rm
+   --cached`; the local files stay on disk for Android Studio). Note: the
+   blobs remain in git history — a history purge is a separate, destructive
+   decision and has NOT been taken.
 
-7. **No test sources:**
-   - `app/src` contains only `main/`. Protocol parsing (CFG/PROG/RATE
-     encode/decode, compact nibble form) is the contract with the host and
-     is currently pinned by nothing.
-   - *Status:* OPEN — characterization tests would pin it, in the style of
-     the Sexcapades-Web fleet's characterization squads.
+7. **No automated tests for the protocol contract:**
+   - What this means concretely: `app/src` contains only `main/` — there is
+     no `test/` or `androidTest/` source set, so nothing runs the code
+     except the watch itself. The pieces at risk are the pure,
+     host-contract functions: `MetricChirp.encodeHighDensity` (nibble
+     mapping: bipolar −100→0, 0→8, +100→15; unipolar 0→0, 100→15),
+     `MetricChirp.topicHash` (FNV-1a fold), `MetricChirp.quantize`,
+     `WidgetType.fromCode` (PROG widget codes), the CFG/PROG message
+     parsing in `MainActivity`, and the simplex renormalization math.
+   - Why it matters: the host decodes exactly what these functions encode.
+     A silent change to any of them (a refactor, a "cleanup") breaks the
+     wire format with no alarm — the same failure class the Sexcapades-Web
+     fleet's characterization tests were built to pin before refactors.
+   - The pure functions (`MetricChirp`, `WidgetType`) are plain JVM unit
+     tests needing no device or emulator; the `MainActivity` parsing would
+     need either extraction into a testable object or instrumented tests.
+   - *Status:* OPEN — Jason asked what this item meant (2026-11-29); this
+     is the explanation. Awaiting his word on whether to write them.
 
 ## 3. Verified State (Clawdia's inspection, 2026-11-29)
 

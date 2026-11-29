@@ -1,0 +1,23 @@
+# Gradle and build outputs
+.gradle/
+build/
+app/build/
+out/
+
+# Local configuration
+local.properties
+
+# Android Studio / IntelliJ local state
+*.iml
+.idea/caches/
+.idea/libraries/
+.idea/modules.xml
+.idea/workspace.xml
+.idea/navEditor.xml
+.idea/assetWizardSettings.xml
+
+# Generated and captured files
+.cxx/
+captures/
+*.apk
+*.aab
