@@ -102,7 +102,7 @@ Pre-generated metric chirps (`E`/`H`/`N` + value quantised to 10s, in
 - **Choreography:** `CH_CLR` / `CH_ADD` / `CH_ARM` timed prompt schedules
   and `SYNC` time pulses are specified in the widget specification but are
   not in the watch's message handler yet (ACTIVE-QUEUE item 1).
-- **Automated tests:** none yet (ACTIVE-QUEUE item 8).
+- **Automated tests:** none yet (ACTIVE-QUEUE item 10).
 
 ## Files
 

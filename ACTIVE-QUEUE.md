@@ -107,21 +107,57 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
    - *Status:* OPEN — awaits Jason's ruling on the revision package before
      more host-side functionality accumulates on persistent attribution.
 
+6. **Reconciliation defects (found 2026-11-29, spec-vs-code pass):**
+   - Full analysis: Sexcapades-Web
+     `docs/gibberwear-reconciliation-indaba-gaps-2026-11-29.md`.
+   - B1: simplex puck renders from a bipolar interpretation of 0..100
+     weights — the puck never reaches a vertex; transmitted values are
+     correct, the wearer's feedback is wrong. B5: PROG-then-swipe sends
+     RATE under the prompted topic with a different widget's geometry;
+     RATE has no widget field, so the host cannot detect it. (B1 + B5 are
+     data-integrity; fix first.)
+   - B2: HEAT sync overwrites pole 1 and steals focus in a live draft.
+     B3: gestures double-chirp (live GGWave encoding + pre-generated WAV).
+     B4: unprovisioned watch emits malformed telemetry (`:TAP`,
+     `RATE::...`) — no empty-key guard on outbound sends.
+   - Also from the same pass: the widget spec's abort affordance
+     (hardware double-click / two-finger long-press discards the draft)
+     is not implemented — there is no discard path at all (doc ref D13).
+   - *Status:* OPEN — awaits Jason's word; watch-code edits are his lane
+     or approved items only.
+
+7. **Spec contradictions + documentation pass:**
+   - C1: Sexcapades-Web queue item 3 records "keyless message = broadcast
+     on receipt"; GibberLink v1.1 says keyless is ignored/deprecated, and
+     the code follows the spec. One ruling needed.
+   - C2: PROG timeout semantics contradict between the two specs
+     (auto-dismiss vs accepted-and-unused). Decide alongside item 1 —
+     a schedule player needs a dismissal rule.
+   - C3: widget spec §6.5 says "CRC16 / FNV-1a"; the code (and GibberLink)
+     use FNV-1a. Fix the widget spec's wording.
+   - D14: the widget specification lives only in Sexcapades-Web — copy it
+     into this repo under the both-repos sync rule. Also close the
+     GibberLink §5 checklist on the record and correct §2A.3's
+     RATE-chirp sentence (full RATE is BLE-only in the code, by GGWave
+     byte necessity).
+   - *Status:* OPEN — documentation pass across both repos, Clawdia's
+     lane once Jason rules C1/C2.
+
 ## 2. Repo Hygiene
 
-6. ~~**README is stale**~~ — SETTLED 2026-11-29 (Jason approved): README
+8. ~~**README is stale**~~ — SETTLED 2026-11-29 (Jason approved): README
    rewritten to describe the implemented two-way protocol (provisioning,
    PROG prompts, draft/wrist-roll, RATE, widgets, transports) and now
    points at this queue for live state.
 
-7. ~~**Build artifacts committed**~~ — SETTLED 2026-11-29 (Jason approved):
+9. ~~**Build artifacts committed**~~ — SETTLED 2026-11-29 (Jason approved):
    root `.gitignore` added (Gradle/build outputs, local.properties, APK/AAB)
    and the 549 tracked files under `app/build/` untracked (`git rm
    --cached`; the local files stay on disk for Android Studio). Note: the
    blobs remain in git history — a history purge is a separate, destructive
    decision and has NOT been taken.
 
-8. **No automated tests for the protocol contract:**
+10. **No automated tests for the protocol contract:**
    - What this means concretely: `app/src` contains only `main/` — there is
      no `test/` or `androidTest/` source set, so nothing runs the code
      except the watch itself. The pieces at risk are the pure,
@@ -142,7 +178,9 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
 
 ## 3. Verified State (Clawdia's inspection, 2026-11-29)
 
-- HEAD `09fa714`. Watch implementation is substantially built: provisioning
+- Source state as inspected: `09fa714` (unchanged through HEAD `eef03b8`;
+  later commits are docs/queue only). Watch implementation is substantially
+  built: provisioning
   with persistence + ACK, PROG prompts, all ten widget types (W1–W8 family)
   with draft state, wrist-roll RATE over BLE + compact ultrasound form,
   GGWave engine, BLE GATT server, LPM, gesture channels (TAP/DBL/HLD).
