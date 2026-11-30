@@ -140,6 +140,13 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
      (hardware double-click / two-finger long-press discards the draft)
      is not implemented — there is no discard path at all (doc ref D13).
    - *Status:* ORDERED — fixes to be scheduled; B1 + B5 first.
+     REPRIORITISED 2026-11-29 (Jason): **B4 (identity integrity) and
+     B2 (draft protection) first** — both are prerequisites for the
+     five-watch proof of concept in Sexcapades-Web
+     `docs/indaba-engineering-plan-2026-11-29.md` (attribution tests
+     are meaningless while a watch can speak under a default identity,
+     and draft corruption would contaminate commit data). Then B1,
+     B5, B3.
    - REFINED 2026-11-29 (architecture pass; full treatment in
      Sexcapades-Web `docs/indaba-unified-session-architecture-2026-11-29.md`
      §3/§9). Headline: NONE of B1–B5 needs a GibberLink change.
