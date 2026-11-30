@@ -228,6 +228,18 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
       side; the host receipt belongs with the host session-loop build
       (Sexcapades-Web; there is no RATE consumer to acknowledge with
       yet). Build when the session loop is built, not standalone.
+    - Session-mode rules RULED 2026-11-29 (Jason, via the
+      reconciliation in Sexcapades-Web
+      `docs/indaba-implementation-plan-2026-11-29.md` §1): in an
+      Indaba session, a BLE-down watch holds its committed rating in
+      the outbox and NEVER emits rating values acoustically (the
+      compact chirp is suppressed in session mode); outside sessions,
+      dual-transport behaviour is unchanged. Rating participation in
+      an Indaba requires BLE — acoustic-only participants are a
+      signals tier (pulses, gestures, metrics), and their signals are
+      never merged into rating records. How the watch knows it is in
+      a session (a provisioning-time CFG flag) is the one vocabulary
+      micro-decision still awaiting Jason's ruling.
 
 ## 2. Repo Hygiene
 
