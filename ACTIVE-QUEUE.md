@@ -212,10 +212,17 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
      match. Jason's note: either way a watch must be connected and
      provisioned before attributed traffic flows — the transports
      differ in the form of the connection, not in whether one exists.
-   - Remaining in this item: close the GibberLink §5 checklist on the
-     record.
-   - *Status:* mostly settled; the one remaining text fix is
-     Clawdia's lane, no further ruling needed.
+   - §5 checklist CLOSED on the record 2026-11-30 (both spec copies):
+     item 1 ruled by the owner — UIDs are 1–4 alphanumeric characters
+     (`[A-Za-z0-9]{1,4}`); items 2–4 settled as verified against the
+     code (display name never stored/rendered, so no length limit;
+     acoustic synthesis is Option A, the embedded GGWave codec;
+     microphone duty-cycle as built — listening whenever LPM is off
+     or BLE is down). Item 5 was already settled. Implementation
+     tail: the watch still accepts any non-empty CFG key; enforcing
+     the ruled UID pattern is code work that rides with the item 6
+     defects (alongside B4's empty-default fix).
+   - *Status:* DONE 2026-11-30 — item 7 fully settled.
 
 11. **Rating receipt (`RCV`) + watch outbox — RULED 2026-11-29 (Jason):**
     (Numbered 11 to keep §2's settled item numbers stable; it belongs
