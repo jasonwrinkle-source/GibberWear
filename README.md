@@ -19,12 +19,12 @@ provisioning, transport) and `GIBBERWEAR_RATINGS_WIDGET_SPECIFICATION.md`
 
 Two channels carry identical payload formats:
 
-- **GibberLink ultrasound (primary):** GGWave protocol `p=4` (ultrasound
-  fast), 48 kHz mono, encode volume 70. The microphone pauses while a chirp
-  plays, then listening resumes.
-- **Bluetooth Low Energy (fallback & mirror):** GATT service
+- **Bluetooth Low Energy (primary):** GATT service
   `0000FFF0-0000-1000-8000-00805F9B34FB`, write characteristic `...FFF1`
   (host → watch), notify characteristic `...FFF2` (watch → host).
+- **GibberLink ultrasound (fallback & mirror):** GGWave protocol `p=4`
+  (ultrasound fast), 48 kHz mono, encode volume 70. The microphone pauses
+  while a chirp plays, then listening resumes.
 
 Full `RATE` payloads are long and go over BLE; ultrasound carries the
 compact high-density form (`R:<KEY>:<HASH4>:<HEX>`, one nibble per pole).

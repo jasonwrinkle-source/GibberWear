@@ -198,6 +198,13 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
      the full RATE line is BLE-only and never chirped; the compact
      form is the chirped version. Done in the same pass that added
      the §2A.4 rating receipt (item 11).
+   - Transport primacy REVISED 2026-11-29 (Jason): BLE is the primary
+     transport; GibberLink ultrasound is the fallback channel. Spec
+     §1 principles 1–2 and §4 channel order updated in both copies
+     (spec now v1.2); the GibberWear README transport list updated to
+     match. Jason's note: either way a watch must be connected and
+     provisioned before attributed traffic flows — the transports
+     differ in the form of the connection, not in whether one exists.
    - Remaining in this item: close the GibberLink §5 checklist on the
      record.
    - *Status:* mostly settled; the one remaining text fix is

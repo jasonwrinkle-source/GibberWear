@@ -1,7 +1,7 @@
 # GibberLink Protocol & Provisioning Specification
 **Target Systems:** GibberWear (Wear OS Smartwatch) $\leftrightarrow$ Muse (Companion App / Web Client)  
-**Document Version:** 1.1  
-**Status:** Aligned with the GibberWear watch, 2026-11-15  
+**Document Version:** 1.2  
+**Status:** Aligned with the GibberWear watch, 2026-11-15; transport primacy revised 2026-11-29 (Jason's ruling: BLE primary, GibberLink ultrasound fallback)  
 
 ---
 
@@ -10,11 +10,11 @@
 The goal of this revision is to transition **GibberWear** from an un-attributed, broadcast-only utility into a **bi-directionally provisionable, multi-tenant wearable terminal**.
 
 ### Key System Principles:
-1. **Primary Transport:** **GibberLink (Acoustic / GGWave Ultrasound)** is the primary communication channel.
-2. **Fallback Transport:** **Bluetooth Low Energy (BLE)** mirrors all GibberLink protocol formats 1:1.
+1. **Primary Transport:** **Bluetooth Low Energy (BLE)** is the primary communication channel. It carries all participant-specific traffic — provisioning, prompts, and full rating payloads. (Revised 2026-11-29; GibberLink ultrasound held this place before.)
+2. **Fallback Transport:** **GibberLink (Acoustic / GGWave Ultrasound)** mirrors all BLE protocol formats 1:1. It serves where BLE is unavailable — notably hosts without Web Bluetooth — and for unattributed broadcast signals that need no connection.
 3. **No Hardcoded Autonomous Defaults:** The watch must **not** default to an autonomous 5-minute reminder loop. Check-in reminders are primarily initiated remotely by Muse, or governed by explicitly provisioned local timer intervals.
 4. **Attributed Telemetry:** All telemetry emitted by the watch must carry a provisioned **User Identifier (`UID`)** so Muse can distinguish multiple senders in the same acoustic space.
-5. **On-Watch Provisioning:** The watch receives its `UID`, display name, and operational timer parameters via a setup handshake over GibberLink or BLE.
+5. **On-Watch Provisioning:** The watch receives its `UID`, display name, and operational timer parameters via a setup handshake over BLE or GibberLink.
 6. **Addressed commands:** Every Muse → watch command carries an address: the provisioned profile key, or `ALL`. A command with no address is ignored. Treating a missing key as a broadcast is deprecated.
 
 ---
@@ -219,19 +219,19 @@ stateDiagram-v2
 
 ## 4. Multi-Channel Transport Architecture
 
-### Channel 1: GibberLink Ultrasound (Primary)
+### Channel 1: Bluetooth Low Energy (Primary)
+- **Service UUID:** `0000FFF0-0000-1000-8000-00805F9B34FB` (GibberLink BLE Service)
+- **Characteristics:**
+  - **Telemetry TX (Notify):** Emits outgoing attributed payloads (`eve:TAP`, `RATE:eve:...`).
+  - **Control RX (Write):** Accepts incoming commands (`CFG:...`, `CHK:...`, `LPM:...`, `PROG:...`, `HEAT:...`).
+- Payload parsing logic is identical between BLE and GibberLink.
+
+### Channel 2: GibberLink Ultrasound (Fallback & Redundancy)
 - **Protocol:** GGWave Audio (Fast Ultrasound mode, center carrier frequency ~18–20 kHz).
 - **Sampling Rate:** 48 kHz mono.
 - **Hardware Requirements:**
   - Watch Speaker for transmission.
   - Watch Microphone (`android.permission.RECORD_AUDIO`) active in foreground for listening.
-
-### Channel 2: Bluetooth Low Energy (Fallback & Redundancy)
-- **Service UUID:** `0000FFF0-0000-1000-8000-00805F9B34FB` (GibberLink BLE Service)
-- **Characteristics:**
-  - **Telemetry TX (Notify):** Emits outgoing attributed payloads (`eve:TAP`, `RATE:eve:...`).
-  - **Control RX (Write):** Accepts incoming commands (`CFG:...`, `CHK:...`, `LPM:...`, `PROG:...`, `HEAT:...`).
-- Payload parsing logic is identical between GibberLink and BLE.
 
 ---
 
