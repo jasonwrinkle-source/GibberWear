@@ -66,7 +66,22 @@ R:<UID>:<HASH4>:<HEX_VALUES>
 - On a `0..100` widget, `0` is nibble `0` and `100` is nibble `F`.
 - On a `-100..+100` widget, `-100` is nibble `0`, `0` is nibble `8`, and `+100` is nibble `F`.
 
-The `RATE` line goes out over BLE and is also played as an ultrasound chirp. `ACK:<key>:CFG` is played the same way: GGWave protocol `p=4` (ultrasound fast), 48 kHz mono, encode volume 70. The microphone is paused while the chirp plays, then listening starts again.
+The full `RATE` line goes out over BLE only — it is never chirped (it exceeds what a chirp can carry). The compact form above is the version played as an ultrasound chirp, with the same GGWave parameters as `ACK:<key>:CFG`: protocol `p=4` (ultrasound fast), 48 kHz mono, encode volume 70. The microphone is paused while the chirp plays, then listening starts again.
+
+#### 4. Rating receipt (Muse $\rightarrow$ Watch)
+
+BLE notifications are unconfirmed — a watch cannot tell whether its `RATE` arrived. So Muse confirms every rating it records:
+
+```text
+RCV:<UID>:<TIMESTAMP_MS>
+```
+
+- `<TIMESTAMP_MS>` echoes the timestamp of the `RATE` being confirmed, so the watch can match the receipt to its commit.
+- The watch keeps each committed `RATE` in a small outbox until its `RCV` arrives, and re-sends an unconfirmed `RATE` when BLE reconnects and again after a short delay. A later commit never overwrites an unconfirmed earlier one.
+- Muse records the first arrival of a `RATE` and silently discards repeats: a rating's identity is its `<UID>`, topic, and `<TIMESTAMP_MS>`, and a re-send is the same rating, not a new one.
+- `RCV` travels over BLE. A commit made with no BLE connection stands on the compact form (§2A.3) until BLE returns and the outbox drains.
+
+*(e.g., `RCV:eve:1731638415200`)*
 
 ---
 

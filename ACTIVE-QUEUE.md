@@ -194,11 +194,33 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
      with skin-scoped resolution (measured: 20 colliding pairs across
      skins, zero within any skin); widen the field (24/32-bit) only if
      cross-skin sessions become real. No uniqueness registry.
+   - §2A.3's RATE-chirp sentence CORRECTED 2026-11-29 (both copies):
+     the full RATE line is BLE-only and never chirped; the compact
+     form is the chirped version. Done in the same pass that added
+     the §2A.4 rating receipt (item 11).
    - Remaining in this item: close the GibberLink §5 checklist on the
-     record and correct §2A.3's RATE-chirp sentence (full RATE is
-     BLE-only in the code, by GGWave byte necessity).
-   - *Status:* mostly settled; the two remaining text fixes are
+     record.
+   - *Status:* mostly settled; the one remaining text fix is
      Clawdia's lane, no further ruling needed.
+
+11. **Rating receipt (`RCV`) + watch outbox — RULED 2026-11-29 (Jason):**
+    (Numbered 11 to keep §2's settled item numbers stable; it belongs
+    with the §1 build items.)
+    - Adopted from the Indaba room-scale addendum (§4.4–4.5 in
+      Sexcapades-Web `docs/indaba-addendum-room-scale-2026-11-29.md`):
+      BLE notifications are unconfirmed, and the watch currently keeps
+      no copy of a committed `RATE` — a commit made while BLE is down
+      is silently lost except for its compact chirp shadow.
+    - The fix, now specified as GibberLink §2A.4 in BOTH repos: the
+      host confirms every recorded rating with `RCV:<UID>:<TIMESTAMP_MS>`;
+      the watch keeps committed RATEs in a small outbox until the RCV
+      arrives and re-sends on reconnect / after a delay; the host
+      records first arrival and dedups repeats by (UID, topic,
+      timestamp).
+    - *Status:* SPECIFIED, not built. The watch outbox is this repo's
+      side; the host receipt belongs with the host session-loop build
+      (Sexcapades-Web; there is no RATE consumer to acknowledge with
+      yet). Build when the session loop is built, not standalone.
 
 ## 2. Repo Hygiene
 
