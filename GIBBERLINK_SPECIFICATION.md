@@ -298,10 +298,14 @@ stateDiagram-v2
 
 Before finalizing implementation, please confirm the following protocol details:
 
-1. [ ] **UID Character Set & Length:** Confirm whether `1–4` alphanumeric characters (e.g. `[A-Za-z0-9]{1,4}`) is sufficient for your database schema.
-2. [ ] **Display Name Length:** Confirm maximum length (recommended: max 8–10 characters to fit cleanly above Wear OS dial rings).
-3. [ ] **Acoustic Synthesis on Watch:** 
+1. [x] **UID Character Set & Length:** Confirm whether `1–4` alphanumeric characters (e.g. `[A-Za-z0-9]{1,4}`) is sufficient for your database schema.
+   - Settled (owner ruling, 2026-11-30): confirmed — UIDs are 1–4 alphanumeric characters (`[A-Za-z0-9]{1,4}`). Implementation note: the watch's CFG handling currently accepts any non-empty key; enforcing this pattern is code work, tracked with the watch defects in the GibberWear queue.
+2. [x] **Display Name Length:** Confirm maximum length (recommended: max 8–10 characters to fit cleanly above Wear OS dial rings).
+   - Settled (verified against the code, 2026-11-30): not applicable — the longer CFG form's display name is parsed but never stored or rendered; the watch face shows only the profile key, uppercased. No display-name length limit is needed.
+3. [x] **Acoustic Synthesis on Watch:** 
    - *Option A (Recommended):* Embed GGWave native C++ library via NDK on the watch to synthesize dynamic `<UID>:...` WAV audio in real time.
    - *Option B:* Muse sends pre-computed sound tokens or restricts UIDs to a fixed static table.
-4. [ ] **Microphone Duty-Cycle:** Does Muse expect the watch to continuously listen in the foreground, or only during active sessions / pairing modes to preserve watch battery?
+   - Settled (verified against the code, 2026-11-30): Option A — the GGWave native codec is embedded and used on the watch (GibberLinkEngine).
+4. [x] **Microphone Duty-Cycle:** Does Muse expect the watch to continuously listen in the foreground, or only during active sessions / pairing modes to preserve watch battery?
+   - Settled (verified against the code, 2026-11-30): as built — the watch listens whenever low-power mode is off or BLE is disconnected; listening stops in low-power mode with BLE connected, and when the app pauses.
 5. [x] **Confirmation Handshake:** The watch sends `ACK:<key>:CFG` over ultrasound and BLE after it saves a `CFG` message.
