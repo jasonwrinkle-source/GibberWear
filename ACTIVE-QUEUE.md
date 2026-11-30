@@ -240,6 +240,14 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
       never merged into rating records. How the watch knows it is in
       a session (a provisioning-time CFG flag) is the one vocabulary
       micro-decision still awaiting Jason's ruling.
+    - Message-model design PROPOSED 2026-11-29 (Sexcapades-Web
+      `docs/indaba-ble-message-model-2026-11-29.md`, awaiting Jason's
+      ruling): BLE carries a rich encoding (prompt IDs returned with
+      RATE, session IDs bound at CFG, per-watch sequence numbers,
+      version negotiated in CFG/ACK); the acoustic encoding stays the
+      compact subset. If adopted, the CFG extension (SID + FLAGS + V)
+      resolves the session-flag question above, and flank attribution
+      becomes prompt-ID-exact with the ledger as state manager.
 
 ## 2. Repo Hygiene
 
