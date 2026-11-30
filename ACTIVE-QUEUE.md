@@ -248,6 +248,14 @@ Each item waits for Jason's kickoff; nothing here dispatches itself.
       compact subset. If adopted, the CFG extension (SID + FLAGS + V)
       resolves the session-flag question above, and flank attribution
       becomes prompt-ID-exact with the ledger as state manager.
+      ADOPTED 2026-11-29 (Jason, all three rulings): the GibberLink
+      specification is now v1.3 in both repos — §2 restructured as the
+      logical model (§2.0) with per-transport encodings; BLE v2 forms
+      specified for CFG (SID + FLAGS + V), ACK (version echo), PROG
+      (PID + FLANK + SID), RATE (PID + SID + SEQ), RCV (session form
+      PID + SEQ), HEAT (SID in session, park rule recorded). Adopted
+      is not implemented: no code speaks v2 yet; the build follows
+      the Sexcapades-Web implementation plan's P1–P4 sequence.
 
 ## 2. Repo Hygiene
 

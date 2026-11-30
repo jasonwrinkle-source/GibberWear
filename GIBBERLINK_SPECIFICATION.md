@@ -1,7 +1,7 @@
 # GibberLink Protocol & Provisioning Specification
 **Target Systems:** GibberWear (Wear OS Smartwatch) $\leftrightarrow$ Muse (Companion App / Web Client)  
-**Document Version:** 1.2  
-**Status:** Aligned with the GibberWear watch, 2026-11-15; transport primacy revised 2026-11-29 (Jason's ruling: BLE primary, GibberLink ultrasound fallback)  
+**Document Version:** 1.3  
+**Status:** Aligned with the GibberWear watch, 2026-11-15; transport primacy revised 2026-11-29 (Jason's ruling: BLE primary, GibberLink ultrasound fallback); §2 restructured 2026-11-29 into the logical message model with per-transport encodings (BLE v2 session/reliability fields adopted by Jason's ruling)  
 
 ---
 
@@ -16,19 +16,45 @@ The goal of this revision is to transition **GibberWear** from an un-attributed,
 4. **Attributed Telemetry:** All telemetry emitted by the watch must carry a provisioned **User Identifier (`UID`)** so Muse can distinguish multiple senders in the same acoustic space.
 5. **On-Watch Provisioning:** The watch receives its `UID`, display name, and operational timer parameters via a setup handshake over BLE or GibberLink.
 6. **Addressed commands:** Every Muse → watch command carries an address: the provisioned profile key, or `ALL`. A command with no address is ignored. Treating a missing key as a broadcast is deprecated.
+7. **Two-layer protocol:** Messages are defined once as a logical model (§2.0). BLE carries the full encoding; ultrasound carries a compact subset. Acoustic compactness never constrains the BLE encoding.
 
 ---
 
-## 2. Message Format & Protocol Payloads
+## 2. Message Model & Transport Encodings
 
-Acoustic ultrasound transmission via GGWave (Fast Ultrasound protocol, 48 kHz mono) operates with limited payload bandwidth (typically 8–16 bytes per burst). All payloads must remain compact, ASCII-encoded, and delimiter-separated (`:`).
+The protocol is defined in two layers. The **logical model** (§2.0) defines each message once — its direction and its fields — independent of transport. Each transport then has an **encoding**: BLE carries the *full* encoding, every field explicitly present; the GibberLink ultrasound channel carries a *compact subset*, only the messages and fields its bandwidth admits. BLE is the authoritative channel: where a value could arrive by both, the BLE form is the record.
+
+The compactness constraint belongs to the acoustic encoding only. Acoustic ultrasound via GGWave (Fast Ultrasound protocol, 48 kHz mono) operates with limited payload bandwidth (typically 8–16 bytes per burst), so acoustic payloads remain compact, ASCII-encoded, and delimiter-separated (`:`). No field is ever withheld from the BLE encoding to preserve acoustic compactness.
+
+BLE encodings exist in two versions. **v1** is the original form of each message, as first specified. **v2** (this revision) appends the session and reliability fields of the logical model. The version is negotiated per watch at provisioning (§2E): the host speaks v2 to a watch only if the watch declared it, and a v1 watch in a v2 session receives v1 forms and answers in kind (§2A.2, legacy attribution). Acoustic encodings are unversioned — the compact subset is the same for every watch.
+
+### 2.0 The logical model
+
+| Message | Direction | Fields |
+| :--- | :--- | :--- |
+| Provisioning (`CFG`) | Muse → Watch | key, timer, display name, session id, session flag, protocol version |
+| Provisioning ACK | Watch → Muse | key, protocol version |
+| Rating prompt (`PROG`) | Muse → Watch | target, topic, widget, timeout, prompt id, flank, session id |
+| Rating commit (`RATE`) | Watch → Muse | key, topic, per-pole values, watch timestamp, prompt id, session id, sequence number |
+| Rating receipt (`RCV`) | Muse → Watch | key, prompt id + sequence number (session form) / watch timestamp (legacy form) |
+| Check-in (`CHK`) | Muse → Watch | target or `ALL`, pulse kind |
+| Heat sync (`HEAT`) | Muse → Watch | key, value, session id (in session) |
+| Low power (`LPM`) | Muse → Watch | target, state |
+| Gestures (`TAP`/`DBL`/`HLD`) | Watch → Muse | key, gesture, session id + sequence number (BLE, in session) |
+
+Field meanings that recur:
+
+- **Session id (`<SID>`)** — a short host-issued identifier for one session, bound to the watch at provisioning and echoed by session messages thereafter. A watch ignores a session message whose `<SID>` is not its provisioned session.
+- **Sequence number (`<SEQ>`)** — a per-watch, per-session monotonic counter on watch → Muse BLE messages. It gives exact dedup identity, gap detection, and ordering within the device.
+- **Prompt id (`<PID>`)** — issued by Muse with every `PROG`, unique within its session (`<SID>` + `<PID>` is globally unique). The watch stores it with the draft and returns it with the commit, so a rating names the exact prompt — and therefore the session, step, topic, and flank — it answers.
+- **Flank (`<FLANK>`)** — `ADV` (advocacy) or `REC` (receptivity). The watch presents the two passes differently; the field exists so the wearer knows which question they are answering.
 
 ### A. Telemetry Payloads (Watch $\rightarrow$ Muse)
 
-All transmissions from the watch must prepend the provisioned `UID`.
+All transmissions from the watch carry the provisioned `UID`.
 
 #### 1. Instant Touch & Motion Gestures
-Format: `<UID>:<GESTURE>`
+Format: `<UID>:<GESTURE>` — in a session over BLE, `<UID>:<GESTURE>:<SID>:<SEQ>`.
 
 | Gesture Trigger | Payload Example (`UID=J1`) | Meaning |
 | :--- | :--- | :--- |
@@ -38,22 +64,30 @@ Format: `<UID>:<GESTURE>`
 
 #### 2. Rating commit (wrist roll)
 
-Taps, drags, and crown turns only edit a draft on the watch. The draft is sent once, on a deliberate wrist roll.
+Taps, drags, and crown turns only edit a draft on the watch. The draft is sent once, on a deliberate wrist roll. The draft belongs to the prompt that raised it: the watch stores the `<PID>`, `<FLANK>`, and `<SID>` of the `PROG` (§2D) alongside the topic and values.
 
-Format: `RATE:<UID>:<TOPIC_ID>:<VALUES>:<TIMESTAMP_MS>`
+BLE v2 format:
+
+```text
+RATE:<UID>:<TOPIC_ID>:<VALUES>:<TIMESTAMP_MS>:<PID>:<SID>:<SEQ>
+```
+
+BLE v1 (legacy) format: `RATE:<UID>:<TOPIC_ID>:<VALUES>:<TIMESTAMP_MS>`
 
 - `<VALUES>` is a comma-separated list, one integer per pole of the widget on screen, pole 0 first.
 - One ring, two rings, three rings, and the switchbox (`W2`) use `-100..+100`.
 - The triad simplex (`W3`) and the radar widgets (`W4` through `W8`) use `0..100`.
-- `<TOPIC_ID>` is the topic from the last `PROG`. Swiping to another widget on the watch itself uses the placeholder `debug-widget-cycle`.
+- `<TOPIC_ID>` is the topic from the `PROG` that raised the draft. Swiping to another widget on the watch itself (a local debug path) uses the placeholder `debug-widget-cycle` and carries no `<PID>`.
 
-Three-ring example (enjoyment, heat, endurance):
+Three-ring v2 example (enjoyment, heat, endurance):
 
 ```text
-RATE:eve:top-kink-impact:80,60,-20:1731638415200
+RATE:eve:top-kink-impact:80,60,-20:1731638415200:P0042:K7X2QD:17
 ```
 
 Those three poles are not sent as separate `E` / `H` / `N` chirps on each crown detent.
+
+**Identity and attribution.** A v2 rating's identity is (`<SID>`, `<UID>`, `<SEQ>`); Muse records the first arrival and silently discards repeats. Its attribution is its `<PID>` — exact, never inferred from timing. A v1 rating's identity is (`<UID>`, topic, `<TIMESTAMP_MS>`), and a v1 rating received inside a session is attributed by the host's prompt ledger and labelled legacy-attributed in the record.
 
 #### 3. Compact ultrasound form of the same commit
 
@@ -68,20 +102,23 @@ R:<UID>:<HASH4>:<HEX_VALUES>
 
 The full `RATE` line goes out over BLE only — it is never chirped (it exceeds what a chirp can carry). The compact form above is the version played as an ultrasound chirp, with the same GGWave parameters as `ACK:<key>:CFG`: protocol `p=4` (ultrasound fast), 48 kHz mono, encode volume 70. The microphone is paused while the chirp plays, then listening starts again.
 
+The compact form is a **non-session** encoding: it carries no prompt id, session id, or sequence number, because it cannot. In session mode (§2E, `FLAGS` = `S`) the watch does **not** emit it for a rating — a session commit waits in the outbox for BLE (§2A.4). Outside sessions it remains the acoustic fallback for a commit made with no BLE connection.
+
 #### 4. Rating receipt (Muse $\rightarrow$ Watch)
 
 BLE notifications are unconfirmed — a watch cannot tell whether its `RATE` arrived. So Muse confirms every rating it records:
 
 ```text
-RCV:<UID>:<TIMESTAMP_MS>
+RCV:<UID>:<PID>:<SEQ>          (session form)
+RCV:<UID>:<TIMESTAMP_MS>       (legacy form)
 ```
 
-- `<TIMESTAMP_MS>` echoes the timestamp of the `RATE` being confirmed, so the watch can match the receipt to its commit.
+- The session form echoes the commit's `<PID>` and `<SEQ>`, so the watch can match the receipt to the exact outbox entry. The legacy form echoes the commit's `<TIMESTAMP_MS>` and is used outside sessions and for v1 commits.
 - The watch keeps each committed `RATE` in a small outbox until its `RCV` arrives, and re-sends an unconfirmed `RATE` when BLE reconnects and again after a short delay. A later commit never overwrites an unconfirmed earlier one.
-- Muse records the first arrival of a `RATE` and silently discards repeats: a rating's identity is its `<UID>`, topic, and `<TIMESTAMP_MS>`, and a re-send is the same rating, not a new one.
-- `RCV` travels over BLE. A commit made with no BLE connection stands on the compact form (§2A.3) until BLE returns and the outbox drains.
+- A commit is not considered safely delivered until its `RCV` arrives.
+- `RCV` travels over BLE only; it has no acoustic encoding. A commit made with no BLE connection stands on the compact form (§2A.3) until BLE returns and the outbox drains — outside session mode. In session mode there is no acoustic stand-in: the outbox is the only path.
 
-*(e.g., `RCV:eve:1731638415200`)*
+*(e.g., `RCV:eve:P0042:17`, or legacy `RCV:eve:1731638415200`)*
 
 ---
 
@@ -101,6 +138,8 @@ Format: `CHK:<TARGET_UID>:<TYPE>`
 - `CHK:J1:P` $\rightarrow$ Watch `J1` vibrates once with heart symbol.
 - `CHK:J1:T` $\rightarrow$ Watch `J1` vibrates twice with timer symbol.
 - `CHK:ALL:T` $\rightarrow$ All nearby provisioned watches trigger double check-in.
+
+Broadcast check-ins carry no session id: they are room signals, not session data, and both transports carry them identically.
 
 ### C. Low Power Mode Toggle (Muse $\rightarrow$ Watch)
 
@@ -122,9 +161,17 @@ The older unkeyed form `LPM:1` / `LPM:ON` is ignored.
 
 ### D. Rating prompt (Muse $\rightarrow$ Watch)
 
-Format: `PROG:<TARGET_UID>:<TOPIC_ID>:<WIDGET>:<TIMEOUT_SEC>`
+BLE v2 format:
 
-The watch shows `<WIDGET>`, stores `<TOPIC_ID>` for the next wrist roll, and clears the draft. `<TARGET_UID>` must be `ALL` or the provisioned key. `<TIMEOUT_SEC>` is accepted and not yet used to dismiss the widget.
+```text
+PROG:<TARGET_UID>:<TOPIC_ID>:<WIDGET>:<TIMEOUT_SEC>:<PID>:<FLANK>:<SID>
+```
+
+BLE v1 (legacy) format: `PROG:<TARGET_UID>:<TOPIC_ID>:<WIDGET>:<TIMEOUT_SEC>`
+
+The watch shows `<WIDGET>`, stores `<TOPIC_ID>` for the next wrist roll, and clears the draft. With the v2 form it also stores the `<PID>`, `<FLANK>`, and `<SID>` with the draft (§2A.2). `<TARGET_UID>` must be `ALL` or the provisioned key. `<TIMEOUT_SEC>` is accepted and not yet used to dismiss the widget. `<FLANK>` is `ADV` or `REC`; the watch presents a receptivity prompt distinctly from an advocacy prompt, so the wearer knows which question is on screen.
+
+`PROG` has no session acoustic encoding: rating participation is BLE-only. The v1 form may still be chirped outside sessions for non-session use.
 
 | Widget code | Layout |
 | :--- | :--- |
@@ -135,13 +182,13 @@ The watch shows `<WIDGET>`, stores `<TOPIC_ID>` for the next wrist roll, and cle
 | `W3` | Barycentric triad |
 | `W4` .. `W8` | Tetrad, pentad, hexad, heptad, octad |
 
-*Example:* `PROG:eve:top-dietary-heptad:W7:90`
+*Example:* `PROG:eve:top-dietary-heptad:W7:90:P0043:ADV:K7X2QD`
 
 ### E. Device Provisioning / Programming Setup (Muse $\rightarrow$ Watch)
 
-Used during initial onboarding or pairing to configure the watch without physical UI entry.
+Used during initial onboarding or pairing to configure the watch without physical UI entry, and at the start of every session to bind the watch to that session.
 
-Muse sends this today:
+Muse sends this today (v1 forms):
 
 ```text
 CFG:<KEY>:<TIMER_SEC>
@@ -153,39 +200,49 @@ Also accepted, when the middle field is not an integer:
 CFG:<KEY>:<DISPLAY_NAME>:<TIMER_SEC>
 ```
 
+The v2 form appends the session and version fields to the long form:
+
+```text
+CFG:<KEY>:<DISPLAY_NAME>:<TIMER_SEC>:<SID>:<FLAGS>:<V>
+```
+
 | Parameter | Type / Constraints | Description |
 | :--- | :--- | :--- |
-| `<KEY>` | Short ASCII key | Profile key the watch puts on every outgoing payload (e.g. `eve`, `adam`). |
-| `<DISPLAY_NAME>` | Optional ASCII | Accepted in the longer form. Not shown on the watch yet. |
+| `<KEY>` | Short ASCII key | Profile key the watch puts on every outgoing payload (e.g. `eve`, `adam`). For a session, this is the participant's ephemeral session key. |
+| `<DISPLAY_NAME>` | Optional ASCII | Accepted in the longer form. Not shown on the watch yet. May be empty in the v2 form. |
 | `<TIMER_SEC>` | Integer (seconds) | **`0`** disables the local reminder.<br>**`> 0`** is the reminder interval (e.g. `300` = 5 min). |
+| `<SID>` | Short ASCII | The session this provisioning binds the watch to. Absent outside sessions. |
+| `<FLAGS>` | ASCII letters | `S` = session mode: rating values are never emitted acoustically; commits wait in the outbox for BLE (§2A.3–4). Absent = non-session behaviour. |
+| `<V>` | Integer | The protocol version Muse speaks (`2` for this revision). |
 
 *Examples:*
 - `CFG:eve:300` $\rightarrow$ Key `eve`, 5-minute local reminder.
 - `CFG:eve:0` $\rightarrow$ Key `eve`, reminders only when Muse sends `CHK`.
 - `CFG:J1:Jason:0` $\rightarrow$ Key `J1`, timer off. `Jason` is ignored until the face shows a display name.
+- `CFG:s4-07::0:K7X2QD:S:2` $\rightarrow$ Session key `s4-07`, bound to session `K7X2QD`, session mode on, host speaks v2.
 - `CFG:ALL:300` $\rightarrow$ Every watch sets its timer to 300 seconds and keeps its own key. Each watch answers `ACK:<its key>:CFG`.
 - `CFG:300` or `CFG:` with no key is ignored.
 
 #### Provisioning Handshake Acknowledgment (Watch $\rightarrow$ Muse)
 When the watch successfully parses and persists the `CFG` message, it immediately emits:
 ```text
-ACK:<UID>:CFG
+ACK:<UID>:CFG:<V>
 ```
-*(e.g., `ACK:J1:CFG`)*, allowing Muse to confirm that programming succeeded.
+The `<V>` echoes the highest protocol version the **watch** speaks; a v1 watch omits it and is treated as version 1. Muse negotiates per watch: it uses v2 encodings with a watch only when that watch's ACK declared version 2. *(e.g., `ACK:J1:CFG:2`)*, allowing Muse to confirm that programming succeeded and which protocol the watch speaks.
 
 #### Heat sync (Muse $\rightarrow$ Watch)
 After the heat-popover setup is confirmed, Muse sends the profile's current heat about 1.5 seconds later:
 
 ```text
-HEAT:<KEY>:<VALUE>
+HEAT:<KEY>:<VALUE>            (legacy / non-session)
+HEAT:<KEY>:<VALUE>:<SID>      (in session, over BLE)
 ```
 
-`<VALUE>` is an integer from −100 to +100. The watch sets the heat ring (pole 1 on W1x2 and W1x3) and keeps that value across restarts. It does not transmit a rating or an ACK. `<KEY>` must be `ALL` or the provisioned profile key. A missing key is ignored.
+`<VALUE>` is an integer from −100 to +100. The watch sets the heat ring (pole 1 on W1x2 and W1x3) and keeps that value across restarts. It does not transmit a rating or an ACK. `<KEY>` must be `ALL` or the provisioned profile key. A missing key is ignored. In session, a `HEAT` whose `<SID>` is not the watch's provisioned session is ignored. A `HEAT` that arrives while a rating draft is open is **parked** — stored, not applied to the open draft — and applied when the draft resolves.
 
 *Example:* `HEAT:eve:40`
 
 ---
-
 ## 3. Watch Runtime Behavior & State Machine
 
 ```mermaid
@@ -220,6 +277,7 @@ stateDiagram-v2
 ## 4. Multi-Channel Transport Architecture
 
 ### Channel 1: Bluetooth Low Energy (Primary)
+- Carries the **full encodings** of §2 (v2 where negotiated, v1 otherwise).
 - **Service UUID:** `0000FFF0-0000-1000-8000-00805F9B34FB` (GibberLink BLE Service)
 - **Characteristics:**
   - **Telemetry TX (Notify):** Emits outgoing attributed payloads (`eve:TAP`, `RATE:eve:...`).
@@ -227,6 +285,7 @@ stateDiagram-v2
 - Payload parsing logic is identical between BLE and GibberLink.
 
 ### Channel 2: GibberLink Ultrasound (Fallback & Redundancy)
+- Carries the **compact acoustic subset** of §2 only.
 - **Protocol:** GGWave Audio (Fast Ultrasound mode, center carrier frequency ~18–20 kHz).
 - **Sampling Rate:** 48 kHz mono.
 - **Hardware Requirements:**
