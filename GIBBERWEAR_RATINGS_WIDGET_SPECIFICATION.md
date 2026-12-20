@@ -1,5 +1,5 @@
 # GibberWear N-Pole Ratings Widget Specification & Choreography Protocol
-**Target Platforms:** GibberWear (Wear OS Smartwatch Client) $\longleftrightarrow$ Muse / Sexcapades-Web (Host & Scene Sentinel)  
+**Target Platforms:** GibberWear (Wear OS Smartwatch Client) $\longleftrightarrow$ Muse / Sexcapades-Web (Host & Scene Session)  
 **System Reference:** Flexcapades Engine & GibberLink Protocol Suite  
 **Document Version:** 1.0  
 **Status:** Engineering & UI/UX Architecture Specification  
@@ -13,7 +13,7 @@ This document specifies the complete visual, interaction, and communication arch
 1. **The 1–3 Concentric Slider Mode for Standard Topics**: Preserving the 1–3 concentric dial rings ($E, H, N$) as multi-ring arc sliders on circular watch faces.
 2. **N-Pole Rating Widgets (1 through 8 Poles)**: Full geometric definitions, touch zones, rotary crown bindings, and normalization schemes for simplexes, switchboxes, triangles, diamonds, stars, and radar dials spanning 1 to 8 poles.
 3. **Draft Mode & Physical Wrist Roll Submission**: Because setting multi-pole configurations on a compact watch face requires multiple taps, drags, or crown adjustments, ratings remain in a visual **Draft State** until committed via an intentional **Physical Wrist Roll** gesture (measured by the 6-axis IMU). This prevents accidental, premature transmissions.
-4. **Over-The-Air Programming & Choreography (BLE & GibberLink Acoustic)**: A lightweight ASCII protocol enabling Muse / Scene Sentinel to dynamically trigger real-time rating prompts, pre-load timed scene choreographies, and broadcast periodic high-precision time-synchronization pulses.
+4. **Over-The-Air Programming & Choreography (BLE & GibberLink Acoustic)**: A lightweight ASCII protocol enabling Muse / Scene Session to dynamically trigger real-time rating prompts, pre-load timed scene choreographies, and broadcast periodic high-precision time-synchronization pulses.
 
 ---
 
@@ -201,7 +201,7 @@ graph TD
 
 ### 5.1 The Multi-Tap Problem
 Configuring an N-pole rating on a smartwatch screen cannot be done in a single gesture. A user evaluating an 8-pole Octad or a 3-ring Triad requires multiple sequential taps, ray adjustments, and crown turns. If each touch event transmitted a rating immediately:
-1. Muse / Scene Sentinel would be flooded with premature, incomplete ratings.
+1. Muse / Scene Session would be flooded with premature, incomplete ratings.
 2. Partners and observers in the session would see intermediate garbage data.
 3. Acoustic channel bandwidth (GGWave) would be saturated.
 
@@ -308,7 +308,7 @@ Arms the watch to begin executing the sequence relative to `<EPOCH_START_MS>`. I
 ---
 
 ### 6.3 Periodic Time Sync Pulse
-To guarantee that pre-scheduled choreographies fire at the exact same millisecond across multiple wearers without drift, Muse / Scene Sentinel broadcasts an acoustic/BLE time-sync pulse every 60–120 seconds.
+To guarantee that pre-scheduled choreographies fire at the exact same millisecond across multiple wearers without drift, Muse / Scene Session broadcasts an acoustic/BLE time-sync pulse every 60–120 seconds.
 
 **Format**: `SYNC:<EPOCH_TIMESTAMP_MS>`
 
